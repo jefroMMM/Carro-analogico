@@ -1,0 +1,22 @@
+ESP32-Controles:
+----------------------------------
+GPIO 32 -> pin 3 / NO del switch de avance
+GND -> pin 1 / C del switch de avance
+-----------------------------
+GPIO 33 -> pin 3 / NO del switch de reversa
+GND -> pin 1 / C del switch de reversa
+---------------------------------
+
+ESP32-motorescarro:
+GPIO 26 -> IN1 del L298N
+GPIO 27 -> IN2 del L298N
+GPIO 25 -> IN3 del L298N
+GPIO 33 -> IN4 del L298N
+OUT1 y OUT2 del L298N -> motores del lado derecho
+OUT3 y OUT4 del L298N -> motores del lado izquierdo
+GND del ESP32 -> GND del L298N
+GND de la fuente de motores -> GND del L298N
+ENA del L298N -> jumper habilitado
+ENB del L298N -> jumper habilitado
+Opcional GPIO 14 -> ENA del L298N
+Opcional GPIO 13 -> ENB del L298N

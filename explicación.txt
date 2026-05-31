@@ -1,0 +1,128 @@
+Proyecto ESP32 de controles y ESP32 de motores
+
+Este proyecto separa el sistema en dos ESP32 normales que se comunican por WiFi.
+El ESP32-motorescarro crea una red WiFi en modo Access Point y controla el driver L298N.
+El ESP32-Controles se conecta a esa red y envia peticiones HTTP segun el switch presionado.
+
+ESP32-Controles
+
+Este ESP32 lee dos switches de fin de carrera. Para este proyecto se usan los pines C y NO del switch:
+C se conecta a GND y NO se conecta al GPIO configurado como INPUT_PULLUP.
+Con esta conexion, el GPIO lee HIGH cuando el switch esta suelto y LOW cuando el switch esta presionado.
+Segun la foto del switch, los numeros marcados son:
+1 = C / comun
+2 = NC / normalmente cerrado
+3 = NO / normalmente abierto
+Por eso se conecta pin 1 a GND y pin 3 al GPIO. El pin 2 queda sin conexion.
+
+Switch 1: avance
+
+El switch de avance esta en GPIO 32. Cuando se presiona, el ESP32 de controles envia comandos HTTP al ESP32 de motores usando esta secuencia:
+/forward?pwm=80
+4 segundos despues: /forward?pwm=120
+4 segundos despues: /forward?pwm=160
+4 segundos despues: /forward?pwm=200
+4 segundos despues: /forward?pwm=230
+
+Mientras el switch sigue presionado, el ESP32 de controles reenvia el ultimo comando cada 1 segundo para mantener comunicacion activa. Esto ayuda a que el ESP32 de motores pueda detenerse por seguridad si deja de recibir comandos.
+
+Switch 2: reversa
+
+El switch de reversa esta en GPIO 33. Cuando se presiona, el ESP32 de controles envia:
+/reverse?pwm=45
+
+La reversa no tiene aceleracion gradual. Mientras el switch sigue presionado, el comando de reversa se reenvia cada 1 segundo.
+
+Detencion
+
+Cuando no hay ningun switch presionado, el ESP32 de controles envia:
+/stop
+
+Si ambos switches se presionan al mismo tiempo, tambien se envia stop por seguridad.
+
+ESP32-motorescarro
+
+Este ESP32 crea la red WiFi:
+SSID: ESP32-MotoresCarro
+Password: 12345678
+IP normal del Access Point: 192.168.4.1
+
+Recibe comandos HTTP en estos endpoints:
+/forward?pwm=80
+/forward?pwm=120
+/forward?pwm=160
+/forward?pwm=200
+/forward?pwm=230
+/reverse?pwm=45
+/stop
+/status
+
+Tambien incluye endpoints de prueba para revisar cableado de cada lado:
+/left-forward?pwm=120
+/left-reverse?pwm=120
+/right-forward?pwm=120
+/right-reverse?pwm=120
+
+Tambien incluye endpoints de diagnostico directo de entradas del L298N:
+/test-in1
+/test-in2
+/test-in3
+/test-in4
+
+Cada endpoint de diagnostico apaga todas las entradas y luego activa solo una entrada del L298N. Si ninguno mueve nada, revisa alimentacion del L298N, jumpers ENA/ENB, GND comun y que estes conectado a la red WiFi correcta.
+
+El ESP32 de motores maneja dos motores por medio del L298N usando:
+IN1 = GPIO 26
+IN2 = GPIO 27
+IN3 = GPIO 25
+IN4 = GPIO 33
+
+Segun el montaje indicado, OUT1 y OUT2 del L298N controlan el lado derecho del carro.
+OUT3 y OUT4 del L298N controlan el lado izquierdo del carro.
+
+Limitacion de ENA y ENB
+
+Si ENA y ENB estan bloqueados o habilitados fisicamente con jumpers en el L298N, el codigo actual regula velocidad aplicando PWM al pin IN activo de cada motor. Esto funciono en este montaje aunque ENA y ENB esten puenteados.
+
+La reversa usa un PWM bajo para que vaya lenta:
+/reverse?pwm=45
+
+La forma mas limpia para PWM sigue siendo quitar los jumpers de ENA y ENB y conectar esos pines a GPIO PWM del ESP32, por ejemplo:
+ENA a GPIO 14
+ENB a GPIO 13
+
+Ajuste de direccion de motores
+
+Si un lado gira al reves, cambia estos valores en ESP32-motorescarro.ino:
+LEFT_MOTOR_INVERTED
+RIGHT_MOTOR_INVERTED
+
+Por el sintoma reportado, donde al pedir reversa avanzaban las ruedas izquierdas, LEFT_MOTOR_INVERTED quedo en true. Si despues de probar avance/reversa el lado izquierdo queda invertido, cambialo a false.
+
+Si el lado derecho no se mueve, revisa primero:
+GPIO 26 -> IN1
+GPIO 27 -> IN2
+jumper ENA puesto en el L298N
+cables de OUT1/OUT2 hacia los motores derechos
+
+Si el lado izquierdo no se mueve, revisa primero:
+GPIO 25 -> IN3
+GPIO 33 -> IN4
+jumper ENB puesto en el L298N
+cables de OUT3/OUT4 hacia los motores izquierdos
+GND comun entre ESP32, L298N y fuente de motores
+
+Seguridad basica
+
+El ESP32 de motores detiene los motores si pasan mas de 2.5 segundos sin recibir comandos mientras esta en movimiento. Esto evita que el carro siga andando si se pierde la comunicacion WiFi.
+
+Estructura de carpetas
+
+ESP32-Controles/
+  ESP32-Controles.ino
+
+ESP32-motorescarro/
+  ESP32-motorescarro.ino
+
+explicación.txt
+conexiones.txt
